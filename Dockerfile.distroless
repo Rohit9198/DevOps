@@ -1,0 +1,27 @@
+# Stage 1: Builder
+FROM python:3.11-slim-bookworm AS builder
+
+WORKDIR /app
+
+COPY requirements.txt .
+
+RUN pip install --no-cache-dir \
+    --target=/app/dependencies -r requirements.txt
+
+COPY app.py .
+
+
+# Stage 2: Distroless runtime
+FROM gcr.io/distroless/python3-debian12:nonroot
+
+WORKDIR /app
+
+COPY --from=builder /app /app
+
+ENV PYTHONPATH=/app/dependencies
+
+EXPOSE 5000
+
+ENTRYPOINT ["/usr/bin/python3"]
+
+CMD ["app.py"]
