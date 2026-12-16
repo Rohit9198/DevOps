@@ -1,38 +1,35 @@
 
 from flask import Flask
+import redis
 import os
 
 app = Flask(__name__)
 
-DATA_DIR = "/app/data"
-FILE_PATH = os.path.join(DATA_DIR, "counter.txt")
+redis_host = os.getenv("REDIS_HOST", "redis-server")
 
-os.makedirs(DATA_DIR, exist_ok=True)
+cache = redis.Redis(
+    host=redis_host,
+    port=6379,
+    decode_responses=True,
+    socket_connect_timeout=3,
+    socket_timeout=3
+)
 
 
 @app.route("/")
 def home():
-    if os.path.exists(FILE_PATH):
-        with open(FILE_PATH, "r") as file:
-            count = int(file.read())
-    else:
-        count = 0
-
-    count += 1
-
-    with open(FILE_PATH, "w") as file:
-        file.write(str(count))
+    count = cache.incr("visitors")
 
     return f"""
     <html>
         <head>
-            <title>Docker Volume Project</title>
+            <title>Docker Networking</title>
         </head>
         <body style="text-align:center; font-family:Arial;">
-            <h1>Welcome to Docker Volumes!</h1>
-            <h2>Persistent Visitor Counter</h2>
+            <h1>Welcome to Docker Networking!</h1>
+            <h2>Flask + Redis Application</h2>
             <h1>Total Visits: {count}</h1>
-            <p>Data is stored in a Docker Volume.</p>
+            <p>Flask is communicating with Redis.</p>
         </body>
     </html>
     """
@@ -40,7 +37,11 @@ def home():
 
 @app.route("/health")
 def health():
-    return {"status": "healthy"}
+    try:
+        cache.ping()
+        return {"status": "healthy", "redis": "connected"}
+    except redis.RedisError:
+        return {"status": "unhealthy", "redis": "disconnected"}, 503
 
 
 if __name__ == "__main__":
